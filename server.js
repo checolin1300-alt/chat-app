@@ -11,17 +11,28 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 // Historia 1: servidor HTTP que entrega index.html
 const server = http.createServer((req, res) => {
-  fs.readFile(path.join(__dirname, 'public', 'index.html'), (err, data) => {
+  // "/" entrega index.html; cualquier otra ruta busca ese archivo en public/
+  const urlPath = req.url === '/' ? '/index.html' : req.url.split('?')[0];
+  const filePath = path.join(__dirname, 'public', urlPath);
+
+  // Evita que alguien pida archivos fuera de public/
+  if (!filePath.startsWith(path.join(__dirname, 'public'))) {
+    res.writeHead(403, { 'Content-Type': 'text/plain' });
+    res.end('Prohibido');
+    return;
+  }
+
+  fs.readFile(filePath, (err, data) => {
     if (err) {
-      res.writeHead(500, { 'Content-Type': 'text/plain' });
-      res.end('Error al cargar index.html');
+      res.writeHead(404, { 'Content-Type': 'text/plain' });
+      res.end('No encontrado');
       return;
     }
-    res.writeHead(200, { 'Content-Type': 'text/html' });
+    const type = filePath.endsWith('.js') ? 'application/javascript' : 'text/html';
+    res.writeHead(200, { 'Content-Type': type });
     res.end(data);
   });
 });
-
 // Historia 2: servidor WebSocket montado sobre el HTTP
 const wss = new WebSocketServer({ server });
 
